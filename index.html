@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>黄金价格追踪 - 品牌金饰 & 中美金价走势</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="data.js"></script>
+<style>
+:root {
+  --site-bg: #0f1117;
+  --site-fg: #e8e6e3;
+  --site-accent: #d4a017;
+  --site-on-accent: #1a1a1a;
+  --site-surface: #1a1d27;
+  --site-muted: #8a8d98;
+  --site-border: rgba(255,255,255,0.08);
+  --site-font: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --site-radius: 12px;
+  --site-space: 1;
+  --site-type: 1;
+  --site-motion: 1;
+  --up: #22c55e;
+  --down: #ef4444;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: var(--site-font);
+  background: var(--site-bg);
+  color: var(--site-fg);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+.container { max-width: 1200px; margin: 0 auto; padding: calc(24px * var(--site-space)); }
+
+/* Header */
+.header { margin-bottom: calc(32px * var(--site-space)); }
+.header h1 {
+  font-size: calc(28px * var(--site-type));
+  font-weight: 700;
+  color: var(--site-accent);
+  margin-bottom: 8px;
+}
+.header .subtitle { color: var(--site-muted); font-size: 14px; }
+
+/* Stats cards */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: calc(16px * var(--site-space));
+  margin-bottom: calc(32px * var(--site-space));
+}
+.stat-card {
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  padding: calc(20px * var(--site-space));
+  transition: transform calc(180ms * var(--site-motion));
+}
+.stat-card:hover { transform: translateY(-2px); }
+.stat-card .label { color: var(--site-muted); font-size: 13px; margin-bottom: 4px; }
+.stat-card .value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-card .unit { font-size: 13px; color: var(--site-muted); margin-left: 4px; }
+.stat-card .change { font-size: 13px; margin-top: 4px; }
+.stat-card .change.up { color: var(--up); }
+.stat-card .change.down { color: var(--down); }
+
+/* Chart sections */
+.chart-section {
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  padding: calc(24px * var(--site-space));
+  margin-bottom: calc(24px * var(--site-space));
+}
+.chart-section h2 {
+  font-size: calc(20px * var(--site-type));
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--site-fg);
+}
+.chart-section .desc {
+  color: var(--site-muted);
+  font-size: 13px;
+  margin-bottom: calc(16px * var(--site-space));
+}
+.chart-container { width: 100%; height: 420px; }
+
+/* Footer */
+.footer {
+  text-align: center;
+  color: var(--site-muted);
+  font-size: 12px;
+  padding: calc(24px * var(--site-space)) 0;
+  border-top: 1px solid var(--site-border);
+  margin-top: calc(16px * var(--site-space));
+}
+.footer a { color: var(--site-accent); text-decoration: none; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .container { padding: calc(16px * var(--site-space)); }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .chart-container { height: 320px; }
+  .header h1 { font-size: calc(22px * var(--site-type)); }
+}
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr; }
+}
+
+/* Data note */
+.data-note {
+  background: rgba(212, 160, 23, 0.08);
+  border: 1px solid rgba(212, 160, 23, 0.2);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--site-muted);
+  margin-bottom: calc(24px * var(--site-space));
+}
+.data-note strong { color: var(--site-accent); }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>黄金价格追踪</h1>
+    <p class="subtitle">品牌金饰走势 & 中美金价对比 | 数据自 2019 年 1 月起</p>
+  </div>
+
+  <!-- Stats cards -->
+  <div class="stats-grid" id="statsGrid"></div>
+
+  <div class="data-note">
+    <strong>数据说明：</strong>国际金价（2026年6月前为月均插值，之后为实际日线）；
+    品牌金饰价格基于「国际金价×汇率+品牌溢价」估算，每日 12:00 更新为实际挂牌价。
+    数据来源：xaudaily.com、metalapi.com、xxapi.cn
+  </div>
+
+  <!-- Section 1: Brand jewelry prices -->
+  <div class="chart-section">
+    <h2>品牌金饰价格走势</h2>
+    <p class="desc">周大福、老凤祥、六福珠宝足金零售价（元/克），2019 年至今</p>
+    <div class="chart-container" id="brandChart"></div>
+  </div>
+
+  <!-- Section 2: China-US gold comparison -->
+  <div class="chart-section">
+    <h2>中美黄金价格对比</h2>
+    <p class="desc">国际现货金（美元/盎司）vs 国内基础金价（元/克），双轴对比</p>
+    <div class="chart-container" id="spotChart"></div>
+  </div>
+
+  <div class="footer">
+    每日 12:00 自动更新 | 数据仅供参考，不构成投资建议<br>
+    数据来源：<a href="https://xaudaily.com" target="_blank">xaudaily.com</a> ·
+    <a href="https://metalapi.com" target="_blank">metalapi.com</a> ·
+    <a href="https://xxapi.cn" target="_blank">xxapi.cn</a>
+  </div>
+</div>
+
+<script>
+(function() {
+  const data = window.__GOLD_DATA__;
+  const spotData = data.spot; // [[date, usd, cny], ...]
+  const brandData = data.brands; // { 周大福: [[date, price], ...], ... }
+  const brandCurrent = data.brandCurrent;
+
+  // ─── Live data fetch ───
+  async function fetchLiveData() {
+    const results = { brands: null, spot: null, au: null };
+
+    // Fetch brand prices
+    try {
+      const resp = await fetch('https://v2.xxapi.cn/api/goldprice');
+      const json = await resp.json();
+      if (json.code === 200 && json.data.precious_metal_price) {
+        const brands = {};
+        for (const item of json.data.precious_metal_price) {
+          if (['周大福', '老凤祥', '六福珠宝'].includes(item.brand)) {
+            brands[item.brand] = parseFloat(item.gold_price);
+          }
+        }
+        if (Object.keys(brands).length > 0) {
+          results.brands = { date: json.data.precious_metal_price[0].updated_date, prices: brands };
+        }
+      }
+    } catch(e) { console.warn('Brand API failed:', e); }
+
+    // Fetch spot prices
+    try {
+      const resp = await fetch('https://xaudaily.com/readings.json');
+      const json = await resp.json();
+      const r = json.readings;
+      if (r.gold && r.gold.rows && r.gold.rows.length > 0) {
+        const last = r.gold.rows[r.gold.rows.length - 1];
+        results.spot = { date: last.d, usd: last.c };
+      }
+      if (r.au && r.au.last !== null && r.au.last !== undefined) {
+        results.au = { date: r.au.asOf, cny: r.au.last, chg1d: r.au.chg1d };
+      }
+    } catch(e) { console.warn('Spot API failed:', e); }
+
+    return results;
+  }
+
+  // ─── Stats cards ───
+  const latestSpot = spotData[spotData.length - 1];
+  const prevSpot = spotData[spotData.length - 2];
+  const statsGrid = document.getElementById('statsGrid');
+
+  function renderStats(live) {
+    statsGrid.innerHTML = '';
+    const stats = [];
+
+    // International spot gold
+    let spotUsd = latestSpot[1], spotCny = latestSpot[2], spotDate = latestSpot[0];
+    let spotChg = latestSpot[1] - prevSpot[1], spotPct = ((latestSpot[1] - prevSpot[1]) / prevSpot[1] * 100);
+    if (live.spot) {
+      spotUsd = live.spot.usd;
+      spotDate = live.spot.date;
+      const prevDay = spotData.find(d => d[0] < live.spot.date);
+      if (prevDay) {
+        spotChg = live.spot.usd - prevDay[1];
+        spotPct = spotChg / prevDay[1] * 100;
+      }
+    }
+    stats.push({ label: '国际现货金', value: spotUsd.toLocaleString(undefined, {maximumFractionDigits:1}), unit: 'USD/oz',
+      change: spotChg, pct: spotPct, date: spotDate });
+
+    // Domestic base gold price
+    let auCny = latestSpot[2], auDate = latestSpot[0];
+    let auChg = latestSpot[2] - prevSpot[2], auPct = ((latestSpot[2] - prevSpot[2]) / prevSpot[2] * 100);
+    if (live.au) {
+      auCny = live.au.cny;
+      auDate = live.au.date;
+      auChg = live.au.chg1d || 0;
+      const prevAu = spotData.find(d => d[0] < live.au.date);
+      if (prevAu) auPct = auChg / prevAu[2] * 100;
+    }
+    stats.push({ label: '国内基础金价', value: auCny.toLocaleString(undefined, {maximumFractionDigits:2}), unit: 'CNY/g',
+      change: auChg, pct: auPct, date: auDate });
+
+    // Brand prices
+    const brandPrices = (live.brands && live.brands.prices) || (brandCurrent && brandCurrent.prices) || {};
+    const brandDate = (live.brands && live.brands.date) || (brandCurrent && brandCurrent.date) || '';
+    for (const [name, price] of Object.entries(brandPrices)) {
+      // Find previous day price from embedded data
+      const histPrices = brandData[name] || [];
+      const prevPrice = histPrices.length >= 2 ? histPrices[histPrices.length - 2][1] : null;
+      const change = prevPrice ? price - prevPrice : null;
+      const pct = prevPrice ? (change / prevPrice * 100) : null;
+      stats.push({ label: name, value: price.toLocaleString(), unit: '元/克', change, pct, date: brandDate });
+    }
+
+    stats.forEach(s => {
+      const card = document.createElement('div');
+      card.className = 'stat-card';
+      let changeHtml = '';
+      if (s.change !== null && s.change !== undefined) {
+        const cls = s.change >= 0 ? 'up' : 'down';
+        const arrow = s.change >= 0 ? '↑' : '↓';
+        const absChange = Math.abs(s.change);
+        const changeText = s.unit === 'USD/oz'
+          ? `${arrow} ${absChange.toFixed(2)} (${Math.abs(s.pct).toFixed(2)}%)`
+          : `${arrow} ${absChange.toFixed(1)}`;
+        changeHtml = `<div class="change ${cls}">${changeText}</div>`;
+      }
+      const dateLabel = s.date ? `<span style="font-size:11px;color:var(--site-muted);margin-left:6px">${s.date}</span>` : '';
+      card.innerHTML = `
+        <div class="label">${s.label}${dateLabel}</div>
+        <div class="value">${s.value}<span class="unit">${s.unit}</span></div>
+        ${changeHtml}
+      `;
+      statsGrid.appendChild(card);
+    });
+  }
+
+  // Initial render with embedded data
+  renderStats({});
+
+  // Fetch live data and re-render
+  fetchLiveData().then(live => {
+    renderStats(live);
+    appendTodayToCharts(live);
+  });
+
+  // ─── Append today's data to charts if not present ───
+  function appendTodayToCharts(live) {
+    if (live.spot && live.au) {
+      const today = live.spot.date;
+      const lastDate = spotData[spotData.length - 1][0];
+      if (today > lastDate) {
+        spotData.push([today, live.spot.usd, live.au.cny]);
+        // Re-render charts
+        brandChart.setOption({ xAxis: { data: spotData.map(d => d[0]) } });
+        spotChart.setOption({
+          xAxis: { data: spotData.map(d => d[0]) },
+          series: [
+            { data: spotData.map(d => d[1]) },
+            { data: spotData.map(d => d[2]) }
+          ]
+        });
+      }
+    }
+    if (live.brands) {
+      const today = live.brands.date;
+      for (const [name, prices] of Object.entries(brandData)) {
+        const lastDate = prices[prices.length - 1][0];
+        if (today > lastDate && live.brands.prices[name]) {
+          prices.push([today, live.brands.prices[name]]);
+        }
+      }
+      // Re-render brand chart
+      const brandSeries = [];
+      const brandColors = { '周大福': '#d4a017', '老凤祥': '#e85d04', '六福珠宝': '#9b5de5' };
+      for (const [name, prices] of Object.entries(brandData)) {
+        brandSeries.push({
+          name: name,
+          type: 'line',
+          data: prices.map(p => p[1]),
+          smooth: true,
+          symbol: 'none',
+          lineStyle: { width: 2 },
+          itemStyle: { color: brandColors[name] },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: brandColors[name] + '20' },
+            { offset: 1, color: brandColors[name] + '00' }
+          ])},
+        });
+      }
+      brandChart.setOption({
+        xAxis: { data: spotData.map(d => d[0]) },
+        series: brandSeries
+      });
+    }
+  }
+
+  // ─── Chart theme ───
+  const chartTheme = {
+    backgroundColor: 'transparent',
+    textStyle: { color: '#8a8d98' },
+    legend: { textStyle: { color: '#8a8d98' } },
+    tooltip: {
+      backgroundColor: 'rgba(26,29,39,0.95)',
+      borderColor: 'rgba(255,255,255,0.1)',
+      textStyle: { color: '#e8e6e3', fontSize: 13 }
+    }
+  };
+
+  // ─── Section 1: Brand jewelry chart ───
+  const brandChart = echarts.init(document.getElementById('brandChart'));
+  const dates = spotData.map(d => d[0]);
+
+  const brandColors = { '周大福': '#d4a017', '老凤祥': '#e85d04', '六福珠宝': '#9b5de5' };
+  const brandSeries = [];
+
+  for (const [name, prices] of Object.entries(brandData)) {
+    brandSeries.push({
+      name: name,
+      type: 'line',
+      data: prices.map(p => p[1]),
+      smooth: true,
+      symbol: 'none',
+      lineStyle: { width: 2 },
+      itemStyle: { color: brandColors[name] },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        { offset: 0, color: brandColors[name] + '20' },
+        { offset: 1, color: brandColors[name] + '00' }
+      ])},
+    });
+  }
+
+  brandChart.setOption({
+    ...chartTheme,
+    grid: { left: 60, right: 30, top: 50, bottom: 80 },
+    legend: { ...chartTheme.legend, top: 5, data: ['周大福', '老凤祥', '六福珠宝'] },
+    tooltip: {
+      ...chartTheme.tooltip,
+      trigger: 'axis',
+      formatter: function(params) {
+        let html = `<div style="font-weight:600;margin-bottom:6px">${params[0].axisValue}</div>`;
+        params.forEach(p => {
+          html += `<div style="display:flex;justify-content:space-between;gap:16px">
+            <span>${p.marker} ${p.seriesName}</span>
+            <span style="font-weight:600">¥${p.value}/g</span>
+          </div>`;
+        });
+        return html;
+      }
+    },
+    xAxis: {
+      type: 'category',
+      data: dates,
+      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
+      axisLabel: { color: '#8a8d98', formatter: v => v.slice(0, 7) }
+    },
+    yAxis: {
+      type: 'value',
+      name: '元/克',
+      nameTextStyle: { color: '#8a8d98' },
+      axisLine: { show: false },
+      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
+      axisLabel: { color: '#8a8d98' }
+    },
+    dataZoom: [
+      { type: 'slider', start: 0, end: 100, bottom: 10, height: 20,
+        borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.02)',
+        fillerColor: 'rgba(212,160,23,0.15)', handleStyle: { color: '#d4a017' },
+        textStyle: { color: '#8a8d98' }
+      },
+      { type: 'inside' }
+    ],
+    series: brandSeries
+  });
+
+  // ─── Section 2: China-US gold comparison (dual Y-axis) ───
+  const spotChart = echarts.init(document.getElementById('spotChart'));
+
+  const usdData = spotData.map(d => d[1]);
+  const cnyData = spotData.map(d => d[2]);
+
+  spotChart.setOption({
+    ...chartTheme,
+    grid: { left: 70, right: 70, top: 50, bottom: 80 },
+    legend: { ...chartTheme.legend, top: 5, data: ['国际现货金 (USD/oz)', '国内基础金价 (CNY/g)'] },
+    tooltip: {
+      ...chartTheme.tooltip,
+      trigger: 'axis',
+      formatter: function(params) {
+        let html = `<div style="font-weight:600;margin-bottom:6px">${params[0].axisValue}</div>`;
+        params.forEach(p => {
+          const unit = p.seriesIndex === 0 ? '$' : '¥';
+          const suffix = p.seriesIndex === 0 ? '/oz' : '/g';
+          html += `<div style="display:flex;justify-content:space-between;gap:16px">
+            <span>${p.marker} ${p.seriesName}</span>
+            <span style="font-weight:600">${unit}${p.value.toLocaleString()}${suffix}</span>
+          </div>`;
+        });
+        return html;
+      }
+    },
+    xAxis: {
+      type: 'category',
+      data: dates,
+      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
+      axisLabel: { color: '#8a8d98', formatter: v => v.slice(0, 7) }
+    },
+    yAxis: [
+      {
+        type: 'value',
+        name: 'USD/oz',
+        nameTextStyle: { color: '#d4a017' },
+        axisLine: { show: true, lineStyle: { color: '#d4a017' } },
+        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
+        axisLabel: { color: '#d4a017', formatter: v => '$' + (v/1000).toFixed(1) + 'k' }
+      },
+      {
+        type: 'value',
+        name: 'CNY/g',
+        nameTextStyle: { color: '#22d3ee' },
+        axisLine: { show: true, lineStyle: { color: '#22d3ee' } },
+        splitLine: { show: false },
+        axisLabel: { color: '#22d3ee', formatter: v => '¥' + v }
+      }
+    ],
+    dataZoom: [
+      { type: 'slider', start: 0, end: 100, bottom: 10, height: 20,
+        borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.02)',
+        fillerColor: 'rgba(212,160,23,0.15)', handleStyle: { color: '#d4a017' },
+        textStyle: { color: '#8a8d98' }
+      },
+      { type: 'inside' }
+    ],
+    series: [
+      {
+        name: '国际现货金 (USD/oz)',
+        type: 'line',
+        data: usdData,
+        smooth: true,
+        symbol: 'none',
+        lineStyle: { width: 2.5, color: '#d4a017' },
+        itemStyle: { color: '#d4a017' },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(212,160,23,0.15)' },
+          { offset: 1, color: 'rgba(212,160,23,0)' }
+        ])},
+        yAxisIndex: 0
+      },
+      {
+        name: '国内基础金价 (CNY/g)',
+        type: 'line',
+        data: cnyData,
+        smooth: true,
+        symbol: 'none',
+        lineStyle: { width: 2.5, color: '#22d3ee' },
+        itemStyle: { color: '#22d3ee' },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(34,211,238,0.12)' },
+          { offset: 1, color: 'rgba(34,211,238,0)' }
+        ])},
+        yAxisIndex: 1
+      }
+    ]
+  });
+
+  // ─── Responsive resize ───
+  window.addEventListener('resize', () => {
+    brandChart.resize();
+    spotChart.resize();
+  });
+})();
+</script>
+</body>
+</html>
